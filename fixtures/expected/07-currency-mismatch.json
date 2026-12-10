@@ -1,0 +1,22 @@
+{
+  "parsed": 2,
+  "rejected": 0,
+  "parseOnlyCaptureDeliveries": 2,
+  "statuses": [
+    "pending",
+    "review"
+  ],
+  "effectCounts": [
+    0,
+    0
+  ],
+  "effects": [],
+  "reviewQueue": [
+    {
+      "operationId": "pay-A",
+      "reasons": [
+        "currency-mismatch"
+      ]
+    }
+  ]
+}

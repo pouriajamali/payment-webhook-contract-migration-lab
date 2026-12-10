@@ -1,0 +1,15 @@
+{
+  "parsed": 1,
+  "rejected": 1,
+  "parseOnlyCaptureDeliveries": 1,
+  "statuses": [
+    "rejected",
+    "pending"
+  ],
+  "effectCounts": [
+    0,
+    0
+  ],
+  "effects": [],
+  "reviewQueue": []
+}

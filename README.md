@@ -1,35 +1,41 @@
 # Payment Webhook Contract Migration Lab
 
-**Status: Planned** · C# / .NET 10 · Synthetic payment events
+C# / .NET 10 · Offline · Synthetic payment events
 
-Two webhook versions can both parse successfully and still disagree on whether a payment was authorized or captured. The planned lab gives payments engineers a way to reason about that disagreement before switching webhook contracts.
+Two webhook deliveries can both parse while disagreeing on whether a payment was authorized or captured. This lab checks the meaning of two contracts before recording a simulated capture. It also shows how a parse-only policy can accept an unsafe case.
 
-## Planned flow
+![Offline demo for a capture versus authorization mismatch showing two parsed deliveries, one review item, and zero simulated effects.](docs/demo-result.png)
 
-![Planned flowchart. Two synthetic webhook versions parse and normalize. Equivalent captures allow one simulated effect. A semantic mismatch goes to review with zero simulated effects.](docs/planned-webhook-flow.png)
+## Quickstart
 
-Each version will have its own adapter to the same domain command. The lab will pair commands by payment operation ID and compare the action, currency, and amount as an integer in minor units. The candidate path will only log its proposed result for comparison. After a match, the primary path will use the operation ID for idempotency when recording a simulated capture effect.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then run these commands from the extracted source directory.
 
-## Proposed acceptance scenarios
+```sh
+dotnet run --project src/WebhookLab -- run fixtures/cases/02-action-mismatch.json
+dotnet run --project tests/WebhookLab.Checks -- fixtures
+dotnet run --project src/WebhookLab -- demo fixtures/cases demo.html
+```
 
-Each scenario uses a legacy payload describing a **€12.50 capture** for the same synthetic operation. The table lists the expected outcomes.
+The first command returns JSON with two parsed inputs, one `action-mismatch` review item and zero effects. Open `demo.html` in a browser and use the scenario selector and exact JSON disclosure. The CLI exits 0 for a report, including review or rejected delivery outcomes, and 2 for invalid CLI input or an unreadable scenario. Checks exit 1 when an expectation differs. Build and restore use only the installed SDK and framework packs.
 
-| Candidate input or delivery pattern | Expected outcome |
-| --- | --- |
-| Another capture for the same operation and **1,250 EUR cents** | Both payloads parse and agree. Record exactly one simulated capture effect. |
-| An authorization for the same operation and amount | Both payloads parse. Queue one review item with the operation ID and mismatch reason. Record zero simulated capture effects. |
-| A capture with `1250` expressed in **euros** instead of **cents** | Both payloads parse. The normalized amounts disagree. Queue one review item with the operation ID and mismatch reason. Record zero simulated capture effects. |
-| Redeliver a payload from the equivalent pair | The operation still has exactly one simulated capture effect. |
-| Deliver the equivalent pair in reverse order | Wait for the pair to be complete. After comparison, record exactly one simulated capture effect. |
+[Download the MVP release](https://github.com/pouriajamali/payment-webhook-contract-migration-lab/releases/tag/v1.0.0) · [Reference event pair](fixtures/cases/01-equivalent.json) · [Independent expected outcomes](fixtures/expected) · [Fixture checks](tests/WebhookLab.Checks/Program.cs) · [Architecture decision](docs/adr/0001-semantic-gate.md)
 
-The first demo is planned as a local CLI with inspectable JSON and an HTML view of the same decisions. The test data and contract versions will be fabricated for this lab.
+## What the demo tests
 
-## Feedback
+| Scenario | Proposed parse-only capture deliveries | Simulated capture effects | Review items |
+| --- | ---: | ---: | --- |
+| Equivalent EUR 12.50 capture | 2 | 1 | 0 |
+| Capture versus authorization | 1 | 0 | 1 · action mismatch |
+| 1,250 cents versus 1,250 euros | 2 | 0 | 1 · amount mismatch |
+| Equivalent pair plus repeated delivery and a new delivery ID | 4 | 1 | 0 |
+| Equivalent pair in reverse order | 2 | 1 | 0 |
 
-Use [GitHub Issues](https://github.com/pouriajamali/payment-webhook-contract-migration-lab/issues) for questions, documentation bugs, or proposed synthetic test cases. Include the section or scenario, what you expected, and a synthetic example if it helps. GitHub Issues are public. The project has no designated private security reporting channel.
+The event's synthetic contract version is fixed at creation, and a separate adapter for each version normalizes action, operation ID, ISO currency and integer minor units. The comparison cannot write effects. Only the primary-side writer can add a simulated capture, keyed by operation ID. See the [initial planned flow](docs/planned-webhook-flow.png).
 
-## References
+The lab runs in memory against synthetic fixtures. The reported effect is a local record on one ordered input stream. Stripe's Event documentation provides the versioning context. The lab's payloads, version names and behavior differences are fictional. [Stripe Event object](https://docs.stripe.com/api/events/object)
 
-Stripe documents creation-time API versioning of an Event's `data` and describes duplicate and out-of-order webhook delivery. The capture, authorization, and amount-unit differences above belong to the synthetic contracts. [Stripe Event object](https://docs.stripe.com/api/events/object) · [Stripe webhook delivery](https://docs.stripe.com/webhooks)
+## Feedback and license
 
-**Author and maintainer** · Pouria Jamali
+Use [GitHub Issues](https://github.com/pouriajamali/payment-webhook-contract-migration-lab/issues) for defects, questions or proposed fixtures. Include the scenario, expected and actual results, and synthetic reproduction data. Changes to scenarios should include an independently specified expected outcome. Use the [private reporting route](SECURITY.md) for security issues.
+
+**Author and maintainer** · Pouria Jamali · [MIT](LICENSE)

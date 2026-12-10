@@ -1,0 +1,26 @@
+{
+  "parsed": 4,
+  "rejected": 0,
+  "parseOnlyCaptureDeliveries": 4,
+  "statuses": [
+    "pending",
+    "eligible",
+    "duplicate-delivery",
+    "duplicate-version"
+  ],
+  "effectCounts": [
+    0,
+    1,
+    1,
+    1
+  ],
+  "effects": [
+    {
+      "operationId": "pay-A",
+      "amountMinor": 1250,
+      "currency": "EUR",
+      "writerVersion": "legacy-1"
+    }
+  ],
+  "reviewQueue": []
+}

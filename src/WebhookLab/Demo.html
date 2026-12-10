@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment Webhook Contract Migration Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101926;color:#f1f7ff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1030px;margin:auto;padding:44px 24px 72px}h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 12px}h2{font-size:21px;margin:24px 0 8px}
+p{color:#bfcee0;margin:0 0 24px}label{font-weight:700;display:block;margin-bottom:6px}select{width:min(100%,420px);padding:10px;font:inherit;color:inherit;background:#203349;border:1px solid #7792ae;border-radius:6px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:24px 0;color:#d4e8fc}.metric{background:#1b2b40;border:1px solid #435c77;border-radius:10px;padding:13px}.metric strong{display:block;font-size:31px;line-height:1.2;color:#9cdfbe}
+.scroll{overflow:auto;border:1px solid #435c77;border-radius:8px}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:9px 11px;border-bottom:1px solid #435c77}th{background:#203349}tbody tr:last-child td{border:0}td.review{color:#ffd9a0}td.eligible{color:#9cdfbe}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#17263a;padding:16px;border-radius:8px}summary{cursor:pointer;margin-top:22px} :focus-visible{outline:3px solid #9dd8fe;outline-offset:3px}
+</style>
+<main>
+<h1>Payment Webhook Contract Migration Lab</h1>
+<p>Both payloads can parse successfully. Only an equivalent capture may produce a simulated effect.</p>
+<label for="scenario">Synthetic scenario</label>
+<select id="scenario"></select>
+<section class="metrics" id="metrics" aria-label="Scenario totals" aria-live="polite"></section>
+<h2>Operation comparison</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Operation</th><th scope="col">Legacy command</th><th scope="col">Candidate command</th><th scope="col">Decision</th><th scope="col">Review reason</th></tr></thead>
+<tbody id="operations"></tbody></table></div>
+<h2>Delivery trace</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Delivery</th><th scope="col">Contract</th><th scope="col">Status</th><th scope="col">Effects so far</th></tr></thead>
+<tbody id="trace"></tbody></table></div>
+<details><summary>Inspect exact CLI JSON</summary><pre id="raw"></pre></details>
+</main>
+<script id="reports" type="application/json">__REPORTS__</script>
+<script>
+"use strict";
+const entries = JSON.parse(document.getElementById("reports").textContent);
+const pick = document.getElementById("scenario");
+for (const [index, entry] of entries.entries()) {
+  const option = new Option(entry.report.scenario.replace(/^\d+-/, "").replaceAll("-", " "), index);
+  pick.add(option);
+}
+const addRows = (id, rows) => {
+  const body = document.getElementById(id);
+  body.replaceChildren();
+  for (const values of rows) {
+    const row = body.insertRow();
+    for (const value of values) {
+      const cell = row.insertCell();
+      cell.textContent = value;
+      if (value === "review" || value === "eligible") cell.classList.add(value);
+    }
+  }
+};
+const command = value => value ? value.action + " · " + value.amountMinor + " " + value.currency + " minor" : "Awaiting payload";
+function render() {
+  const entry = entries[Number(pick.value)];
+  if (!entry) return;
+  const report = entry.report;
+  const metrics = document.getElementById("metrics");
+  metrics.replaceChildren();
+  for (const [label, value] of [["Parsed deliveries", report.parsed], ["Rejected inputs", report.rejected], ["Review items", report.reviewQueue.length], ["Simulated effects", report.effects.length]]) {
+    const card = document.createElement("div");
+    card.className = "metric";
+    const count = document.createElement("strong");
+    count.textContent = value;
+    card.append(count, document.createTextNode(label));
+    metrics.append(card);
+  }
+  addRows("operations", report.operations.map(row => [row.operationId, command(row.legacy), command(row.candidate), row.decision, row.reasons.join(", ") || "—"]));
+  addRows("trace", report.trace.map(row => [row.deliveryId || "—", row.version || "—", row.status, row.effectsSoFar]));
+  document.getElementById("raw").textContent = entry.json;
+}
+pick.addEventListener("change", render);
+pick.value = String(Math.min(1, entries.length - 1));
+render();
+</script>
+</html>

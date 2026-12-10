@@ -1,0 +1,24 @@
+{
+  "parsed": 3,
+  "rejected": 0,
+  "parseOnlyCaptureDeliveries": 3,
+  "statuses": [
+    "pending",
+    "review",
+    "review"
+  ],
+  "effectCounts": [
+    0,
+    0,
+    0
+  ],
+  "effects": [],
+  "reviewQueue": [
+    {
+      "operationId": "pay-A",
+      "reasons": [
+        "delivery-id-conflict"
+      ]
+    }
+  ]
+}

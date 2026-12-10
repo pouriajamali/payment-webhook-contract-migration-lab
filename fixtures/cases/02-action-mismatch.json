@@ -1,0 +1,36 @@
+{
+  "scenario": "02-action-mismatch",
+  "steps": [
+    {
+      "receivedAt": "2026-01-01T12:00:01Z",
+      "payload": {
+        "version": "legacy-1",
+        "deliveryId": "old-a",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "payment": {
+          "operation": "pay-A",
+          "state": "capture",
+          "cents": 1250,
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "receivedAt": "2026-01-01T12:00:01Z",
+      "payload": {
+        "version": "candidate-2",
+        "deliveryId": "new-a",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "data": {
+          "operationId": "pay-A",
+          "eventType": "payment.authorized",
+          "money": {
+            "value": 1250,
+            "unit": "minor",
+            "currency": "EUR"
+          }
+        }
+      }
+    }
+  ]
+}
