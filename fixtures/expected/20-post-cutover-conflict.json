@@ -1,0 +1,95 @@
+{
+  "parsed": 4,
+  "rejected": 0,
+  "parseOnlyCaptureDeliveries": 3,
+  "statuses": [
+    "pending",
+    "eligible",
+    "cutover-applied",
+    "review",
+    "cutover-held",
+    "rollback-applied",
+    "duplicate-delivery"
+  ],
+  "effectCounts": [
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "effects": [
+    {
+      "operationId": "pay-A",
+      "amountMinor": 1250,
+      "currency": "EUR",
+      "writerVersion": "legacy-1"
+    }
+  ],
+  "reviewQueue": [
+    {
+      "operationId": "pay-A",
+      "reasons": [
+        "version-command-conflict"
+      ]
+    }
+  ],
+  "defaultPrimary": "legacy-1",
+  "cutover": {
+    "minimumEligibleCaptures": 1,
+    "eligibleCaptures": 0,
+    "pendingPairs": 0,
+    "reviewItems": 1,
+    "rejectedDeliveries": 0,
+    "stop": true,
+    "reasons": [
+      "insufficient-equivalent-captures",
+      "review-items"
+    ]
+  },
+  "operations": [
+    {
+      "operationId": "pay-A",
+      "primaryVersion": "legacy-1",
+      "decision": "review",
+      "hasEffect": true
+    }
+  ],
+  "controls": [
+    {
+      "minimumEligibleCaptures": 1,
+      "eligibleCaptures": 1,
+      "pendingPairs": 0,
+      "reviewItems": 0,
+      "rejectedDeliveries": 0,
+      "stop": false,
+      "reasons": []
+    },
+    {
+      "minimumEligibleCaptures": 1,
+      "eligibleCaptures": 0,
+      "pendingPairs": 0,
+      "reviewItems": 1,
+      "rejectedDeliveries": 0,
+      "stop": true,
+      "reasons": [
+        "insufficient-equivalent-captures",
+        "review-items"
+      ]
+    },
+    {
+      "minimumEligibleCaptures": 1,
+      "eligibleCaptures": 0,
+      "pendingPairs": 0,
+      "reviewItems": 1,
+      "rejectedDeliveries": 0,
+      "stop": true,
+      "reasons": [
+        "insufficient-equivalent-captures",
+        "review-items"
+      ]
+    }
+  ]
+}

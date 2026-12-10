@@ -1,0 +1,126 @@
+{
+  "parsed": 7,
+  "rejected": 0,
+  "parseOnlyCaptureDeliveries": 7,
+  "statuses": [
+    "pending",
+    "eligible",
+    "cutover-applied",
+    "pending",
+    "cutover-held",
+    "rollback-applied",
+    "rollback-noop",
+    "eligible",
+    "pending",
+    "eligible",
+    "duplicate-delivery"
+  ],
+  "effectCounts": [
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    3,
+    3
+  ],
+  "effects": [
+    {
+      "operationId": "pay-A",
+      "amountMinor": 1250,
+      "currency": "EUR",
+      "writerVersion": "legacy-1"
+    },
+    {
+      "operationId": "pay-B",
+      "amountMinor": 1250,
+      "currency": "EUR",
+      "writerVersion": "candidate-2"
+    },
+    {
+      "operationId": "pay-C",
+      "amountMinor": 1250,
+      "currency": "EUR",
+      "writerVersion": "legacy-1"
+    }
+  ],
+  "reviewQueue": [],
+  "defaultPrimary": "legacy-1",
+  "cutover": {
+    "minimumEligibleCaptures": 1,
+    "eligibleCaptures": 3,
+    "pendingPairs": 0,
+    "reviewItems": 0,
+    "rejectedDeliveries": 0,
+    "stop": false,
+    "reasons": []
+  },
+  "operations": [
+    {
+      "operationId": "pay-A",
+      "primaryVersion": "legacy-1",
+      "decision": "eligible",
+      "hasEffect": true
+    },
+    {
+      "operationId": "pay-B",
+      "primaryVersion": "candidate-2",
+      "decision": "eligible",
+      "hasEffect": true
+    },
+    {
+      "operationId": "pay-C",
+      "primaryVersion": "legacy-1",
+      "decision": "eligible",
+      "hasEffect": true
+    }
+  ],
+  "controls": [
+    {
+      "minimumEligibleCaptures": 1,
+      "eligibleCaptures": 1,
+      "pendingPairs": 0,
+      "reviewItems": 0,
+      "rejectedDeliveries": 0,
+      "stop": false,
+      "reasons": []
+    },
+    {
+      "minimumEligibleCaptures": 1,
+      "eligibleCaptures": 1,
+      "pendingPairs": 1,
+      "reviewItems": 0,
+      "rejectedDeliveries": 0,
+      "stop": true,
+      "reasons": [
+        "pending-pairs"
+      ]
+    },
+    {
+      "minimumEligibleCaptures": 1,
+      "eligibleCaptures": 1,
+      "pendingPairs": 1,
+      "reviewItems": 0,
+      "rejectedDeliveries": 0,
+      "stop": true,
+      "reasons": [
+        "pending-pairs"
+      ]
+    },
+    {
+      "minimumEligibleCaptures": 1,
+      "eligibleCaptures": 1,
+      "pendingPairs": 1,
+      "reviewItems": 0,
+      "rejectedDeliveries": 0,
+      "stop": true,
+      "reasons": [
+        "pending-pairs"
+      ]
+    }
+  ]
+}

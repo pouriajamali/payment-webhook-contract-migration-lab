@@ -1,0 +1,8 @@
+{
+  "scenario": "16-hold-no-evidence",
+  "steps": [
+    {
+      "control": "cutover"
+    }
+  ]
+}

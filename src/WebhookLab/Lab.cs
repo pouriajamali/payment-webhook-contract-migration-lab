@@ -6,41 +6,78 @@ public sealed record Effect(string OperationId, long AmountMinor, string Currenc
 public sealed record Review(string OperationId, string[] Reasons);
 public sealed record Operation(string OperationId, string PrimaryVersion, Command? Legacy, Command? Candidate,
     string Decision, string[] Reasons, bool HasEffect);
+public sealed record CutoverGate(int MinimumEligibleCaptures, int EligibleCaptures, int PendingPairs,
+    int ReviewItems, int RejectedDeliveries, bool Stop, string[] Reasons);
 public sealed record Trace(string Type, string Status, int EffectsSoFar, string? DeliveryId = null,
     string? OperationId = null, string? Version = null, DateTimeOffset? CreatedAt = null,
-    DateTimeOffset? ReceivedAt = null, string? Detail = null);
+    DateTimeOffset? ReceivedAt = null, string? Detail = null, CutoverGate? Gate = null);
 public sealed record Report(string Scenario, string Mode, int Parsed, int Rejected, int ParseOnlyCaptureDeliveries,
-    IReadOnlyList<Trace> Trace, Operation[] Operations, Review[] ReviewQueue, Effect[] Effects);
+    IReadOnlyList<Trace> Trace, Operation[] Operations, Review[] ReviewQueue, Effect[] Effects, string DefaultPrimary, CutoverGate Cutover);
 
-public sealed class Lab
+public sealed class Lab(bool readOnly = false)
 {
     private readonly Dictionary<string, Pair> operations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Envelope> deliveries = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Effect> effects = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Effect>? effects = readOnly ? null : new(StringComparer.Ordinal);
+    private string primaryVersion = Contracts.Legacy;
+    private int EffectCount => effects?.Count ?? 0;
     private readonly List<Trace> trace = [];
     private int parsed;
     private int rejected;
     private int parseOnlyCaptures;
 
-    private sealed class Pair(string id)
+    private sealed class Pair(string id, string assignedPrimary)
     {
         public string Id { get; } = id;
+        public string PrimaryVersion { get; } = assignedPrimary;
         public Command? Legacy { get; set; }
         public Command? Candidate { get; set; }
         public SortedSet<string> Conflicts { get; } = new(StringComparer.Ordinal);
     }
 
-    public static Report Run(JsonElement fixture)
+    public static Report Run(JsonElement fixture) => Run(Archive.FromFixture(fixture));
+
+    public static Report Run(Archive archive, bool readOnly = false)
     {
-        var lab = new Lab();
-        string name = Contracts.Text(fixture, "scenario");
-        foreach (JsonElement step in Contracts.Field(fixture, "steps").EnumerateArray())
+        var lab = new Lab(readOnly);
+        foreach (ArchiveStep step in archive.Steps)
         {
-            JsonElement payload = Contracts.Field(step, "payload");
-            DateTimeOffset receive = Contracts.Utc(Contracts.Text(step, "receivedAt"));
-            lab.Deliver(payload, receive);
+            if (step.Type == "delivery")
+            {
+                using JsonDocument document = step.OpenPayload();
+                lab.Deliver(document.RootElement, step.ReceivedAt!.Value);
+            }
+            else
+            {
+                step.VerifyControl();
+                lab.Control(step.Type);
+            }
         }
-        return lab.Result(name);
+        return lab.Result(archive.Scenario);
+    }
+
+    private void Control(string control)
+    {
+        CutoverGate gate = EvaluateCutover(Snapshot());
+        string status;
+        switch (control)
+        {
+            case "cutover":
+                if (!gate.Stop)
+                    primaryVersion = Contracts.Candidate;
+                status = gate.Stop ? "cutover-held" : "cutover-applied";
+                break;
+            case "rollback":
+                status = primaryVersion == Contracts.Legacy ? "rollback-noop" : "rollback-applied";
+                primaryVersion = Contracts.Legacy;
+                break;
+            case "checkpoint":
+                status = gate.Stop ? "cutover-held" : "cutover-ready";
+                break;
+            default:
+                throw new InvalidDataException($"Unknown control '{control}'.");
+        }
+        trace.Add(new Trace(control, status, EffectCount, Version: primaryVersion, Gate: gate));
     }
 
     public void Deliver(JsonElement payload, DateTimeOffset receive)
@@ -55,7 +92,7 @@ public sealed class Lab
         catch (InvalidDataException exception)
         {
             rejected++;
-            trace.Add(new Trace("delivery", "rejected", effects.Count, ReceivedAt: receive, Detail: exception.Message));
+            trace.Add(new Trace("delivery", "rejected", EffectCount, ReceivedAt: receive, Detail: exception.Message));
             return;
         }
 
@@ -100,9 +137,12 @@ public sealed class Lab
         else
             pair.Candidate = command;
 
-        Operation comparison = Compare(pair, effects.ContainsKey(pair.Id));
-        if (comparison.Decision == "eligible" && pair.Legacy is Command primary)
-            effects.TryAdd(pair.Id, new Effect(pair.Id, primary.AmountMinor, primary.Currency, Contracts.Legacy));
+        Operation comparison = Compare(pair);
+        if (effects is not null && comparison.Decision == "eligible")
+        {
+            Command primary = (pair.PrimaryVersion == Contracts.Legacy ? pair.Legacy : pair.Candidate)!;
+            effects.TryAdd(pair.Id, new Effect(pair.Id, primary.AmountMinor, primary.Currency, pair.PrimaryVersion));
+        }
 
         Record(envelope, receive, comparison.Decision);
     }
@@ -111,17 +151,17 @@ public sealed class Lab
     {
         if (!operations.TryGetValue(operationId, out Pair? pair))
         {
-            pair = new Pair(operationId);
+            pair = new Pair(operationId, primaryVersion);
             operations.Add(operationId, pair);
         }
         return pair;
     }
 
     private void Record(Envelope envelope, DateTimeOffset receive, string status) =>
-        trace.Add(new Trace("delivery", status, effects.Count, envelope.DeliveryId,
+        trace.Add(new Trace("delivery", status, EffectCount, envelope.DeliveryId,
             envelope.Command.OperationId, envelope.Version, envelope.CreatedAt, receive));
 
-    private static Operation Compare(Pair pair, bool hasEffect)
+    private static Operation Compare(Pair pair)
     {
         // The comparison has no access to the effect writer.
         var reasons = new List<string>(pair.Conflicts);
@@ -138,19 +178,34 @@ public sealed class Lab
         else if (pair.Legacy is not null && pair.Candidate is not null)
             decision = pair.Legacy.Action == "capture" ? "eligible" : "non-capture";
 
-        return new Operation(pair.Id, Contracts.Legacy, pair.Legacy, pair.Candidate,
-            decision, [.. reasons], hasEffect);
+        return new Operation(pair.Id, pair.PrimaryVersion, pair.Legacy, pair.Candidate,
+            decision, [.. reasons], HasEffect: false);
     }
 
     private Operation[] Snapshot() => operations.Values.OrderBy(pair => pair.Id, StringComparer.Ordinal)
-        .Select(pair => Compare(pair, effects.ContainsKey(pair.Id))).ToArray();
+        .Select(pair => Compare(pair) with { HasEffect = effects?.ContainsKey(pair.Id) ?? false }).ToArray();
+
+    private CutoverGate EvaluateCutover(Operation[] snapshot)
+    {
+        const int minimumEligibleCaptures = 1;
+        int eligible = snapshot.Count(row => row.Decision == "eligible");
+        int pending = snapshot.Count(row => row.Decision == "pending");
+        int review = snapshot.Count(row => row.Decision == "review");
+        var reasons = new List<string>();
+        if (eligible < minimumEligibleCaptures) reasons.Add("insufficient-equivalent-captures");
+        if (pending > 0) reasons.Add("pending-pairs");
+        if (review > 0) reasons.Add("review-items");
+        if (rejected > 0) reasons.Add("rejected-deliveries");
+        return new CutoverGate(minimumEligibleCaptures, eligible, pending, review, rejected, reasons.Count > 0, [.. reasons]);
+    }
 
     private Report Result(string name)
     {
         Operation[] snapshot = Snapshot();
-        return new Report(name, "live", parsed, rejected, parseOnlyCaptures, trace,
+        return new Report(name, readOnly ? "replay" : "live", parsed, rejected, parseOnlyCaptures, trace,
             snapshot,
             snapshot.Where(row => row.Decision == "review").Select(row => new Review(row.OperationId, row.Reasons)).ToArray(),
-            effects.Values.OrderBy(effect => effect.OperationId, StringComparer.Ordinal).ToArray());
+            effects?.Values.OrderBy(effect => effect.OperationId, StringComparer.Ordinal).ToArray() ?? [],
+            primaryVersion, EvaluateCutover(snapshot));
     }
 }

@@ -1,0 +1,127 @@
+{
+  "scenario": "15-cutover-rollback",
+  "steps": [
+    {
+      "receivedAt": "2026-01-01T12:00:01Z",
+      "payload": {
+        "version": "legacy-1",
+        "deliveryId": "old-a",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "payment": {
+          "operation": "pay-A",
+          "state": "capture",
+          "cents": 1250,
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "receivedAt": "2026-01-01T12:00:01Z",
+      "payload": {
+        "version": "candidate-2",
+        "deliveryId": "new-a",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "data": {
+          "operationId": "pay-A",
+          "eventType": "payment.captured",
+          "money": {
+            "value": 1250,
+            "unit": "minor",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "control": "cutover"
+    },
+    {
+      "receivedAt": "2026-01-01T12:00:01Z",
+      "payload": {
+        "version": "candidate-2",
+        "deliveryId": "new-b",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "data": {
+          "operationId": "pay-B",
+          "eventType": "payment.captured",
+          "money": {
+            "value": 1250,
+            "unit": "minor",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "control": "checkpoint"
+    },
+    {
+      "control": "rollback"
+    },
+    {
+      "control": "rollback"
+    },
+    {
+      "receivedAt": "2026-01-02T12:00:00Z",
+      "payload": {
+        "version": "legacy-1",
+        "deliveryId": "old-b",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "payment": {
+          "operation": "pay-B",
+          "state": "capture",
+          "cents": 1250,
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "receivedAt": "2026-01-02T12:00:01Z",
+      "payload": {
+        "version": "legacy-1",
+        "deliveryId": "old-c",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "payment": {
+          "operation": "pay-C",
+          "state": "capture",
+          "cents": 1250,
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "receivedAt": "2026-01-02T12:00:02Z",
+      "payload": {
+        "version": "candidate-2",
+        "deliveryId": "new-c",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "data": {
+          "operationId": "pay-C",
+          "eventType": "payment.captured",
+          "money": {
+            "value": 1250,
+            "unit": "minor",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "receivedAt": "2026-01-01T12:00:01Z",
+      "payload": {
+        "version": "candidate-2",
+        "deliveryId": "new-b",
+        "createdAt": "2026-01-01T12:00:00Z",
+        "data": {
+          "operationId": "pay-B",
+          "eventType": "payment.captured",
+          "money": {
+            "value": 1250,
+            "unit": "minor",
+            "currency": "EUR"
+          }
+        }
+      }
+    }
+  ]
+}

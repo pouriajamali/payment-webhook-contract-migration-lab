@@ -1,0 +1,41 @@
+{
+  "parsed": 2,
+  "rejected": 0,
+  "parseOnlyCaptureDeliveries": 2,
+  "statuses": [
+    "pending",
+    "eligible"
+  ],
+  "effectCounts": [
+    0,
+    1
+  ],
+  "effects": [
+    {
+      "operationId": "pay-A",
+      "amountMinor": 9223372036854775800,
+      "currency": "EUR",
+      "writerVersion": "legacy-1"
+    }
+  ],
+  "reviewQueue": [],
+  "defaultPrimary": "legacy-1",
+  "cutover": {
+    "minimumEligibleCaptures": 1,
+    "eligibleCaptures": 1,
+    "pendingPairs": 0,
+    "reviewItems": 0,
+    "rejectedDeliveries": 0,
+    "stop": false,
+    "reasons": []
+  },
+  "operations": [
+    {
+      "operationId": "pay-A",
+      "primaryVersion": "legacy-1",
+      "decision": "eligible",
+      "hasEffect": true
+    }
+  ],
+  "controls": []
+}

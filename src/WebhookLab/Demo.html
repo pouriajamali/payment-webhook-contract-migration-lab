@@ -6,7 +6,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101926;color:#f1f7ff;font:16px/1.5 system-ui,sans-serif}
 main{max-width:1030px;margin:auto;padding:44px 24px 72px}h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 12px}h2{font-size:21px;margin:24px 0 8px}
-p{color:#bfcee0;margin:0 0 24px}label{font-weight:700;display:block;margin-bottom:6px}select{width:min(100%,420px);padding:10px;font:inherit;color:inherit;background:#203349;border:1px solid #7792ae;border-radius:6px}
+p{color:#bfcee0;margin:0 0 24px}label{font-weight:700;display:block;margin-bottom:6px}fieldset{margin:0;padding:0;border:0;display:flex;gap:16px;flex-wrap:wrap} select{width:min(100%,375px);min-width:175px;padding:10px;font:inherit;color:inherit;background:#203349;border:1px solid #7792ae;border-radius:6px}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:24px 0;color:#d4e8fc}.metric{background:#1b2b40;border:1px solid #435c77;border-radius:10px;padding:13px}.metric strong{display:block;font-size:31px;line-height:1.2;color:#9cdfbe}
 .scroll{overflow:auto;border:1px solid #435c77;border-radius:8px}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:9px 11px;border-bottom:1px solid #435c77}th{background:#203349}tbody tr:last-child td{border:0}td.review{color:#ffd9a0}td.eligible{color:#9cdfbe}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#17263a;padding:16px;border-radius:8px}summary{cursor:pointer;margin-top:22px} :focus-visible{outline:3px solid #9dd8fe;outline-offset:3px}
@@ -14,16 +14,20 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#17263a;padding:16px;
 <main>
 <h1>Payment Webhook Contract Migration Lab</h1>
 <p>Both payloads can parse successfully. Only an equivalent capture may produce a simulated effect.</p>
-<label for="scenario">Synthetic scenario</label>
-<select id="scenario"></select>
+<fieldset aria-label="Demo controls">
+<div><label for="scenario">Synthetic scenario</label><select id="scenario"></select></div>
+<div><label for="mode">Run mode</label><select id="mode"><option value="live">Live simulation</option><option value="replay">Read-only replay</option></select></div>
+</fieldset>
 <section class="metrics" id="metrics" aria-label="Scenario totals" aria-live="polite"></section>
 <h2>Operation comparison</h2>
 <div class="scroll"><table>
-<thead><tr><th scope="col">Operation</th><th scope="col">Legacy command</th><th scope="col">Candidate command</th><th scope="col">Decision</th><th scope="col">Review reason</th></tr></thead>
+<thead><tr><th scope="col">Operation</th><th scope="col">Legacy command</th><th scope="col">Candidate command</th><th scope="col">Primary</th><th scope="col">Decision</th><th scope="col">Review reason</th></tr></thead>
 <tbody id="operations"></tbody></table></div>
-<h2>Delivery trace</h2>
+<h2>Cutover gate</h2>
+<p id="gate" aria-live="polite"></p>
+<h2>Delivery and control trace</h2>
 <div class="scroll"><table>
-<thead><tr><th scope="col">Delivery</th><th scope="col">Contract</th><th scope="col">Status</th><th scope="col">Effects so far</th></tr></thead>
+<thead><tr><th scope="col">Delivery or control</th><th scope="col">Contract</th><th scope="col">Status</th><th scope="col">Effects so far</th></tr></thead>
 <tbody id="trace"></tbody></table></div>
 <details><summary>Inspect exact CLI JSON</summary><pre id="raw"></pre></details>
 </main>
@@ -32,8 +36,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#17263a;padding:16px;
 "use strict";
 const entries = JSON.parse(document.getElementById("reports").textContent);
 const pick = document.getElementById("scenario");
+const mode = document.getElementById("mode");
 for (const [index, entry] of entries.entries()) {
-  const option = new Option(entry.report.scenario.replace(/^\d+-/, "").replaceAll("-", " "), index);
+  const option = new Option(entry.live.report.scenario.replace(/^\d+-/, "").replaceAll("-", " "), index);
   pick.add(option);
 }
 const addRows = (id, rows) => {
@@ -50,12 +55,12 @@ const addRows = (id, rows) => {
 };
 const command = value => value ? value.action + " · " + value.amountMinor + " " + value.currency + " minor" : "Awaiting payload";
 function render() {
-  const entry = entries[Number(pick.value)];
+  const entry = entries[Number(pick.value)]?.[mode.value];
   if (!entry) return;
   const report = entry.report;
   const metrics = document.getElementById("metrics");
   metrics.replaceChildren();
-  for (const [label, value] of [["Parsed deliveries", report.parsed], ["Rejected inputs", report.rejected], ["Review items", report.reviewQueue.length], ["Simulated effects", report.effects.length]]) {
+  for (const [label, value] of [["Parsed deliveries", report.parsed], ["Parse-only captures", report.parseOnlyCaptureDeliveries], ["Review items", report.reviewQueue.length], ["Simulated effects", report.effects.length]]) {
     const card = document.createElement("div");
     card.className = "metric";
     const count = document.createElement("strong");
@@ -63,11 +68,16 @@ function render() {
     card.append(count, document.createTextNode(label));
     metrics.append(card);
   }
-  addRows("operations", report.operations.map(row => [row.operationId, command(row.legacy), command(row.candidate), row.decision, row.reasons.join(", ") || "—"]));
-  addRows("trace", report.trace.map(row => [row.deliveryId || "—", row.version || "—", row.status, row.effectsSoFar]));
+  addRows("operations", report.operations.map(row => [row.operationId, command(row.legacy), command(row.candidate), row.primaryVersion, row.decision, row.reasons.join(", ") || "—"]));
+  addRows("trace", report.trace.map(row => [row.deliveryId || row.type, row.version || "—", row.status, row.effectsSoFar]));
+  const gate = report.cutover;
+  document.getElementById("gate").textContent = (gate.stop ? "Hold" : "Ready") + " · " +
+    gate.eligibleCaptures + " eligible, " + gate.pendingPairs + " pending, " + gate.reviewItems + " in review, " +
+    gate.rejectedDeliveries + " rejected" + (gate.reasons.length ? " (" + gate.reasons.join(", ") + ")" : "");
   document.getElementById("raw").textContent = entry.json;
 }
 pick.addEventListener("change", render);
+mode.addEventListener("change", render);
 pick.value = String(Math.min(1, entries.length - 1));
 render();
 </script>

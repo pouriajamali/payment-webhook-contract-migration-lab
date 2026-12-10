@@ -1,0 +1,39 @@
+{
+  "parsed": 0,
+  "rejected": 0,
+  "parseOnlyCaptureDeliveries": 0,
+  "statuses": [
+    "cutover-held"
+  ],
+  "effectCounts": [
+    0
+  ],
+  "effects": [],
+  "reviewQueue": [],
+  "defaultPrimary": "legacy-1",
+  "cutover": {
+    "minimumEligibleCaptures": 1,
+    "eligibleCaptures": 0,
+    "pendingPairs": 0,
+    "reviewItems": 0,
+    "rejectedDeliveries": 0,
+    "stop": true,
+    "reasons": [
+      "insufficient-equivalent-captures"
+    ]
+  },
+  "operations": [],
+  "controls": [
+    {
+      "minimumEligibleCaptures": 1,
+      "eligibleCaptures": 0,
+      "pendingPairs": 0,
+      "reviewItems": 0,
+      "rejectedDeliveries": 0,
+      "stop": true,
+      "reasons": [
+        "insufficient-equivalent-captures"
+      ]
+    }
+  ]
+}
