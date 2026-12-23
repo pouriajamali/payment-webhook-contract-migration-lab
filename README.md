@@ -1,5 +1,7 @@
 # Payment Webhook Contract Migration Lab
 
+Maintained by [Pouria Jamali](https://github.com/pouriajamali) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
 C# / .NET 10 · Offline · Synthetic payment events
 
 Two webhook deliveries can both parse while disagreeing on whether a payment was authorized or captured. This lab checks the meaning of two contracts before recording a simulated capture. It also shows how a parse-only policy can accept an unsafe case.
