@@ -31,6 +31,13 @@ try
                 throw new InvalidDataException("Archive requires a scenario and a valid step array.");
             Console.WriteLine(JsonSerializer.Serialize(Lab.Run(stored, readOnly: true), json));
             break;
+        case ["sqlite-apply", string database, string batch]:
+            using (var input = JsonDocument.Parse(File.ReadAllText(batch)))
+                Console.WriteLine(JsonSerializer.Serialize(DurableLab.Apply(database, Archive.FromFixture(input.RootElement)), json));
+            break;
+        case ["sqlite-replay", string replayDatabase]:
+            Console.WriteLine(JsonSerializer.Serialize(DurableLab.Replay(replayDatabase), json));
+            break;
         case ["demo", string directory, string output]:
             var displayJson = new JsonSerializerOptions(json) { NumberHandling = JsonNumberHandling.WriteAsString };
             var reports = Directory.EnumerateFiles(directory, "*.json").Order(StringComparer.Ordinal)
@@ -53,12 +60,12 @@ try
                 File.WriteAllText(output, template.ReadToEnd().Replace("__REPORTS__", JsonSerializer.Serialize(reports, json)));
             break;
         default:
-            Console.Error.WriteLine("Usage: WebhookLab run <case.json> | archive <case.json> <archive.json> | replay <archive.json> | demo <cases-directory> <output.html>");
+            Console.Error.WriteLine("Usage: WebhookLab run <case.json> | archive <case.json> <archive.json> | replay <archive.json> | demo <cases-directory> <output.html> | sqlite-apply <file.db> <case.json> | sqlite-replay <file.db>");
             return 2;
     }
     return 0;
 }
-catch (Exception exception) when (exception is IOException or JsonException or InvalidDataException or InvalidOperationException)
+catch (Exception exception) when (exception is IOException or JsonException or InvalidDataException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
 {
     Console.Error.WriteLine($"Input error: {exception.Message}");
     return 2;

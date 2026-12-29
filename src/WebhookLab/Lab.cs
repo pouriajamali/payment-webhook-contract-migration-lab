@@ -41,19 +41,22 @@ public sealed class Lab(bool readOnly = false)
     {
         var lab = new Lab(readOnly);
         foreach (ArchiveStep step in archive.Steps)
-        {
-            if (step.Type == "delivery")
-            {
-                using JsonDocument document = step.OpenPayload();
-                lab.Deliver(document.RootElement, step.ReceivedAt!.Value);
-            }
-            else
-            {
-                step.VerifyControl();
-                lab.Control(step.Type);
-            }
-        }
+            lab.Apply(step);
         return lab.Result(archive.Scenario);
+    }
+
+    internal void Apply(ArchiveStep step)
+    {
+        if (step.Type == "delivery")
+        {
+            using JsonDocument document = step.OpenPayload();
+            Deliver(document.RootElement, step.ReceivedAt!.Value);
+        }
+        else
+        {
+            step.VerifyControl();
+            Control(step.Type);
+        }
     }
 
     private void Control(string control)
@@ -199,7 +202,7 @@ public sealed class Lab(bool readOnly = false)
         return new CutoverGate(minimumEligibleCaptures, eligible, pending, review, rejected, reasons.Count > 0, [.. reasons]);
     }
 
-    private Report Result(string name)
+    internal Report Result(string name)
     {
         Operation[] snapshot = Snapshot();
         return new Report(name, readOnly ? "replay" : "live", parsed, rejected, parseOnlyCaptures, trace,

@@ -3,6 +3,25 @@ using System.Text.Json.Nodes;
 using WebhookLab;
 
 var mode = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+if (args is ["sqlite-worker", string database, string batch, string pause])
+{
+    using var input = JsonDocument.Parse(File.ReadAllText(batch));
+    Console.WriteLine("worker-ready");
+    Console.Out.Flush();
+    if (Console.ReadLine() != "start")
+        return 2;
+    var result = DurableLab.Apply(database, Archive.FromFixture(input.RootElement), boundary =>
+    {
+        if (pause != boundary.ToString())
+            return;
+        Console.WriteLine("at-" + pause);
+        Console.Out.Flush();
+        if (Console.ReadLine() != "commit")
+            throw new InvalidOperationException("The test driver closed the worker.");
+    });
+    Console.WriteLine(JsonSerializer.Serialize(result, mode));
+    return 0;
+}
 string root = args is [string path] ? path : "fixtures";
 int failures = 0;
 var files = Directory.GetFiles(Path.Combine(root, "cases"), "*.json").Order(StringComparer.Ordinal).ToArray();
